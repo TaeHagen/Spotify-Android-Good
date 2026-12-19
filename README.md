@@ -91,13 +91,18 @@ Requirements:
 ```sh
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 cargo install cargo-ndk
-./gradlew assembleDebug        # or assembleRelease (signed with the debug key)
+./gradlew assembleDebug        # or assembleRelease (signed with the release key, else the debug key)
 ```
 
 Gradle runs `cargo ndk` itself (task `cargoBuild`) and packages `libspotcore.so`. Optional
 Gradle properties:
 - `-Pnative.abis=arm64-v8a`: build fewer ABIs (default `arm64-v8a,armeabi-v7a,x86_64`).
 - `-Pnative.profile=dev`: faster unoptimised native builds.
+- `spotifygood.signing.storeFile` (absolute path), `.storePassword`, `.keyAlias` and
+  `.keyPassword`: the key release builds are signed with. Set them in your own
+  `~/.gradle/gradle.properties`, never in the repository. Builds signed with one key install over
+  each other; without it each machine's debug key signs, so a build from another machine needs
+  the app uninstalled first.
 
 Tests: `./gradlew :app:testDebugUnitTest` and
 `cd native && cargo test -p spotcore -p librespot-connect -p librespot-playback -p librespot-audio`.

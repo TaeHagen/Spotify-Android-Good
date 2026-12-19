@@ -28,10 +28,31 @@ val appMinSdk = 26
 /** `-Pscreenshots`: also runs the Robolectric/Roborazzi screenshot tests (images in build/outputs/roborazzi). */
 val screenshots: Boolean = providers.gradleProperty("screenshots").isPresent
 
+/**
+ * The key release builds are signed with: `spotifygood.signing.storeFile` (an absolute path) and
+ * its `storePassword`, `keyAlias` and `keyPassword`, set in the builder's own
+ * `~/.gradle/gradle.properties`, never in the repository (anyone holding the key can sign updates
+ * of an installed app). Every build signed with one key installs over the others; without it the
+ * build machine's debug key signs, which differs per machine.
+ */
+fun signingProperty(name: String): String? = providers.gradleProperty("spotifygood.signing.$name").orNull
+val releaseKeyStore: String? = signingProperty("storeFile")
+
 android {
     namespace = "com.taehagen.spotifygood"
     compileSdk = 37
     ndkVersion = "29.0.14206865"
+
+    signingConfigs {
+        if (releaseKeyStore != null) {
+            create("release") {
+                storeFile = file(releaseKeyStore)
+                storePassword = signingProperty("storePassword")
+                keyAlias = signingProperty("keyAlias")
+                keyPassword = signingProperty("keyPassword")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.taehagen.spotifygood"
@@ -48,9 +69,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so `assembleRelease` produces an installable APK out of
-            // the box. Replace with your own signing config for distribution.
-            signingConfig = signingConfigs.getByName("debug")
+            // The release key when configured (releaseKeyStore), else the debug key, so
+            // `assembleRelease` produces an installable APK out of the box.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"
