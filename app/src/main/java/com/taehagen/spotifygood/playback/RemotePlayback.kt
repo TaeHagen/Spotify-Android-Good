@@ -104,6 +104,17 @@ internal object RemotePlayback {
         suppressed && !localLoadPending && playsElsewhere(s) && requesterPackage !in VOICE_ASSISTANTS
 
     /**
+     * Whether a pause or stop key from [callerPackage] does nothing: another device plays, the
+     * session reads paused ([suppressed]), and the key comes from the Bluetooth stack. A headset
+     * that sees this phone paused sends play for a tap (a pause by [playMeansPause]), so a pause
+     * from it is the headset's own: a multipoint headset playing another source (Pixel Buds with a
+     * laptop) sends one when this phone's system sounds (screen lock, touch) start a stream to it,
+     * and Connect would pass it on to the device that plays.
+     */
+    fun ignoresBluetoothPause(s: PlaybackSnapshot, suppressed: Boolean, callerPackage: String?): Boolean =
+        suppressed && playsElsewhere(s) && callerPackage in BLUETOOTH_PACKAGES
+
+    /**
      * Whether the volume keys need [RemoteVolumeKeys]: the session reads paused ([suppressed]) while
      * another device plays and takes a volume. While the session reads playing it takes them itself.
      */
@@ -123,6 +134,9 @@ internal object RemotePlayback {
         "com.google.android.carassistant",
         "com.google.android.apps.bard",
     )
+
+    /** The Bluetooth stack (AOSP and Google builds), which sends AVRCP and LE Audio media keys. */
+    val BLUETOOTH_PACKAGES: Set<String> = setOf("com.android.bluetooth", "com.google.android.bluetooth")
 
     // API 31 / 33 types are compile-time constants, reported only by devices that know them.
     private val BLUETOOTH_MEDIA_OUTPUTS: Set<Int> = setOf(

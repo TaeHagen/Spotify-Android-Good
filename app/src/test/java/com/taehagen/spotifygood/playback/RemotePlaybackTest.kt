@@ -127,6 +127,37 @@ class RemotePlaybackTest {
     }
 
     @Test
+    fun aBluetoothPauseWhileTheSessionReadsPausedForAPlayingDeviceDoesNothing() {
+        // A multipoint headset switching to this phone for a lock sound: its pause is dropped.
+        RemotePlayback.BLUETOOTH_PACKAGES.forEach { bluetooth ->
+            assertTrue(bluetooth, RemotePlayback.ignoresBluetoothPause(remotePlaying, suppressed = true, callerPackage = bluetooth))
+            assertTrue(bluetooth, RemotePlayback.ignoresBluetoothPause(remoteLoading, suppressed = true, callerPackage = bluetooth))
+        }
+        // Anyone else's pause pauses that device: the app, the notification, a watch, an assistant.
+        listOf("com.taehagen.spotifygood", "com.android.systemui", "com.google.android.wearable.app", "com.google.android.googlequicksearchbox", null)
+            .forEach { caller ->
+                assertFalse("$caller", RemotePlayback.ignoresBluetoothPause(remotePlaying, suppressed = true, callerPackage = caller))
+            }
+    }
+
+    @Test
+    fun aBluetoothPauseStaysAPauseWhenTheSessionReadsPlayingOrNothingPlaysElsewhere() {
+        val bluetooth = "com.android.bluetooth"
+        // No Bluetooth output reads the session: it reads playing, a headset pause is the user's.
+        assertFalse(RemotePlayback.ignoresBluetoothPause(remotePlaying, suppressed = false, callerPackage = bluetooth))
+        // Local playback, a paused or stopped device, nothing shown: as before.
+        listOf(
+            localPlaying,
+            remotePlaying.copy(status = PlaybackStatus.PAUSED),
+            remotePlaying.copy(status = PlaybackStatus.STOPPED),
+            remotePlaying.copy(track = null),
+        ).forEach { s ->
+            assertFalse("$s", RemotePlayback.ignoresBluetoothPause(s, suppressed = true, callerPackage = bluetooth))
+            assertFalse("$s", RemotePlayback.ignoresBluetoothPause(s, suppressed = false, callerPackage = bluetooth))
+        }
+    }
+
+    @Test
     fun theVolumeKeysSessionOnlyWhileTheSessionReadsPausedForAPlayingDeviceWithAVolume() {
         assertTrue(RemotePlayback.volumeKeysSession(remotePlaying, suppressed = true, volumeSupported = true))
         assertTrue(RemotePlayback.volumeKeysSession(remoteLoading, suppressed = true, volumeSupported = true))

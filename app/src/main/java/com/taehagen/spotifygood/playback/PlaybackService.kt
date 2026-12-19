@@ -11,11 +11,13 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.HeartRating
@@ -191,7 +193,13 @@ class PlaybackService : MediaLibraryService() {
                     graph.player.resume()
                 }
             },
-            pauseRequested = { graph.player.pause() },
+            pauseRequested = { caller ->
+                if (player.ignoresBluetoothPause(caller)) {
+                    Log.i(TAG, "Ignoring a Bluetooth pause while another device plays")
+                } else {
+                    graph.player.pause()
+                }
+            },
             nextRequested = { graph.player.next() },
             previousRequested = { graph.player.previous() },
         )
@@ -883,6 +891,19 @@ class PlaybackService : MediaLibraryService() {
                 session.isAutoCompanionController(controller) ||
                 controller.uid == Process.myUid() ||
                 (controller.isPackageNameVerified && controller.packageName in TRUSTED_PACKAGES)
+
+        /**
+         * A multipoint headset's own pause while another device plays does nothing
+         * ([SpotifyPlayer.ignoresBluetoothPause]): its down and its up are taken here, so Media3
+         * doesn't pass it on as a pause to that device. Everything else is Media3's.
+         */
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: ControllerInfo, intent: Intent): Boolean {
+            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
+            if (key.keyCode != KeyEvent.KEYCODE_MEDIA_PAUSE && key.keyCode != KeyEvent.KEYCODE_MEDIA_STOP) return false
+            if (!player.ignoresBluetoothPause(controllerInfo.packageName)) return false
+            if (key.action == KeyEvent.ACTION_DOWN) Log.i(TAG, "Ignoring a Bluetooth ${KeyEvent.keyCodeToString(key.keyCode)} while another device plays")
+            return true
+        }
 
         override fun onCustomCommand(
             session: MediaSession,

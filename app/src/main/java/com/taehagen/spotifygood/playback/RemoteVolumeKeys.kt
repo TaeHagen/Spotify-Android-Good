@@ -34,7 +34,8 @@ internal class RemoteVolumeKeys(
     private val adjustVolume: (Int) -> Unit,
     /** A play request of the controller with this package (null: unknown). */
     private val playRequested: (String?) -> Unit,
-    private val pauseRequested: () -> Unit,
+    /** A pause or stop request of the controller with this package (null: unknown). */
+    private val pauseRequested: (String?) -> Unit,
     private val nextRequested: () -> Unit,
     private val previousRequested: () -> Unit,
 ) {
@@ -105,8 +106,8 @@ internal class RemoteVolumeKeys(
             s.setCallback(
                 object : MediaSession.Callback() {
                     override fun onPlay() = playRequested(caller(s))
-                    override fun onPause() = pauseRequested()
-                    override fun onStop() = pauseRequested()
+                    override fun onPause() = pauseRequested(caller(s))
+                    override fun onStop() = pauseRequested(caller(s))
                     override fun onSkipToNext() = nextRequested()
                     override fun onSkipToPrevious() = previousRequested()
                 },

@@ -145,6 +145,14 @@ internal class SpotifyPlayer(
     fun playMeansPause(requesterPackage: String?): Boolean =
         RemotePlayback.playMeansPause(playback.snapshot.value, readsPaused, requesterPackage, localLoadPending)
 
+    /**
+     * Whether a pause or stop key from [callerPackage] is a multipoint headset's own and does nothing
+     * ([RemotePlayback.ignoresBluetoothPause]): the media session's keys and [RemoteVolumeKeys']. Main
+     * thread.
+     */
+    fun ignoresBluetoothPause(callerPackage: String?): Boolean =
+        RemotePlayback.ignoresBluetoothPause(playback.snapshot.value, readsPaused, callerPackage)
+
     override fun getState(): State {
         val s = playback.snapshot.value
         val w = QueueWindow.build(s)
